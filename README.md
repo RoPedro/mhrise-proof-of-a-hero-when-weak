@@ -51,8 +51,8 @@ Press **Insert** to open the REFramework menu, then go to **Script Generated UI 
 |---|---|
 | Low / High Rank, single and multi-monster | ✅ works |
 | Quest-clear fanfare | ✅ works |
-| Elder Dragons | ⏳ testing |
-| Master Rank (Sunbreak edition) | ⏳ testing |
+| Elder Dragons | ✅ works |
+| Master Rank (Sunbreak edition) | ✅ works |
 
 Bug reports are welcome on GitHub issues or the Nexus page. Please include your `re2_framework_log.txt` (in the game folder): the mod writes lines starting with `[PoaH]`.
 
