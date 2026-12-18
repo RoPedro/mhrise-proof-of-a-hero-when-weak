@@ -7,7 +7,7 @@ A [REFramework](https://github.com/praydog/REFramework) script for **Monster Hun
 | Low / High Rank | Proof of a Hero, *Rise* edition |
 | Master Rank / Anomaly | Proof of a Hero, *Sunbreak* edition |
 
-No audio files are added or replaced. Both tracks are already in the game: the mod plays them through the game's own music system. They're normally used in Rampage quests and the Gaismagorm finale.
+No audio files are added or replaced. Both tracks are already in the game: the mod plays them through the game's own music system. They're normally used in certain story events.
 
 ## When does it switch?
 
