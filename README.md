@@ -9,7 +9,7 @@ A [REFramework](https://github.com/praydog/REFramework) script for **Monster Hun
 | Low / High Rank | Proof of a Hero, *Rise* edition |
 | Master Rank / Anomaly | Proof of a Hero, *Sunbreak* edition |
 
-No audio files are added or replaced. Both tracks are already in the game: the mod plays them through the game's own music system. They're normally used in Rampage quests and the Gaismagorm finale.
+No audio files are added or replaced. Both tracks are already in the game: the mod plays them through the game's own music system. They're normally used in certain story events.
 
 ## When does it switch?
 
@@ -62,10 +62,10 @@ Press **Insert** to open the REFramework menu, then go to **Script Generated UI 
 
 | Tested | Result |
 |---|---|
-| Low / High Rank, single and multi-monster | âœ… works |
-| Quest-clear fanfare | âœ… works |
-| Elder Dragons | â³ testing |
-| Master Rank (Sunbreak edition) | â³ testing |
+| Low / High Rank, single and multi-monster | ✅ works |
+| Quest-clear fanfare | ✅ works |
+| Elder Dragons | ✅ works |
+| Master Rank (Sunbreak edition) | ✅ works |
 
 Bug reports are welcome on GitHub issues or the Nexus page. Please include your `re2_framework_log.txt` (in the game folder): the mod writes lines starting with `[PoaH]`.
 
