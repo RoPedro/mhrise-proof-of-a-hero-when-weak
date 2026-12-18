@@ -1,34 +1,61 @@
 name: CI
 
-# Branches other than main/master: every push  -> lint, test, build, dev pre-release "dev-<branch>"
-# main/master: pull request merged             -> lint, test, build, final release "v<VERSION>"
+# Branches other than main/master: every push       -> lint, test, build, dev pre-release "dev-<branch>"
+# main/master: push that comes from a merged PR      -> lint, test, build, final release "v<VERSION>"
+# main/master: direct push (no merged PR)            -> nothing
+#
+# (pull_request_target "closed" would be the obvious trigger for merges, but GitHub blocks it on
+#  public repositories by default. A push to main is what a merge produces, so we check whether the
+#  pushed commit belongs to a merged pull request instead. This also works for PRs from forks.)
 on:
   push:
-    branches-ignore: [main, master]
-  pull_request_target:
-    types: [closed]
-    branches: [main, master]
+    branches: ['**']
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
-
-env:
-  # merged PR: build the merge commit; push: build the pushed commit
-  BUILD_SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+  group: ci-${{ github.ref }}
+  # dev builds: a newer push replaces the running one. main: never cancel a release in progress.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      kind: ${{ steps.kind.outputs.kind }}
+    steps:
+      - name: Dev build, final release or nothing?
+        id: kind
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ] && [ "$GITHUB_REF" != "refs/heads/master" ]; then
+            kind=dev
+          else
+            # GitHub can take a few seconds to link a fresh merge commit to its PR: retry
+            merged=0
+            for _ in 1 2 3 4 5 6; do
+              merged=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/pulls" \
+                --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$GITHUB_SHA\")] | length")
+              [ "${merged:-0}" -gt 0 ] && break
+              sleep 10
+            done
+            if [ "${merged:-0}" -gt 0 ]; then kind=final; else kind=skip; fi
+          fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "::notice::Build kind: $kind"
+
   lint:
-    # pull_request_target also fires for PRs closed without merging: skip those
-    if: github.event_name == 'push' || github.event.pull_request.merged == true
+    needs: gate
+    if: needs.gate.outputs.kind != 'skip'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.BUILD_SHA }}
 
       - name: luacheck
         uses: lunarmodules/luacheck@v1
@@ -48,12 +75,11 @@ jobs:
           grep -qx "## $v" CHANGELOG.md || { echo "::error file=CHANGELOG.md::No '## $v' entry for VERSION $v"; exit 1; }
 
   test:
-    if: github.event_name == 'push' || github.event.pull_request.merged == true
+    needs: gate
+    if: needs.gate.outputs.kind != 'skip'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.BUILD_SHA }}
 
       - name: Install Lua 5.4
         run: sudo apt-get update -q && sudo apt-get install -y -q lua5.4
@@ -65,21 +91,19 @@ jobs:
         run: lua5.4 tests/run.lua
 
   build:
-    needs: [lint, test]
+    needs: [gate, lint, test]
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.pkg.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.BUILD_SHA }}
 
       - name: Work out version
         id: ver
         run: |
           v=$(sed -n 's/^local VERSION = "\(.*\)"$/\1/p' reframework/autorun/ProofOfAHeroWhenWeak.lua)
-          if [ "${{ github.event_name }}" = "push" ]; then
-            v="$v-dev.${{ github.run_number }}.${BUILD_SHA::7}"
+          if [ "${{ needs.gate.outputs.kind }}" = "dev" ]; then
+            v="$v-dev.${{ github.run_number }}.${GITHUB_SHA::7}"
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
@@ -95,8 +119,8 @@ jobs:
           if-no-files-found: error
 
   release-dev:
-    needs: build
-    if: github.event_name == 'push'
+    needs: [gate, build]
+    if: needs.gate.outputs.kind == 'dev'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -116,13 +140,13 @@ jobs:
           tag="dev-$slug"
           gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
           printf 'Automatic build of branch `%s` at %s.\n\nDev build: for testing only, may be broken. Final releases are tagged `v<version>`.\n' \
-            "$GITHUB_REF_NAME" "$BUILD_SHA" > notes.md
-          gh release create "$tag" dist/*.zip --prerelease --target "$BUILD_SHA" \
+            "$GITHUB_REF_NAME" "$GITHUB_SHA" > notes.md
+          gh release create "$tag" dist/*.zip --prerelease --target "$GITHUB_SHA" \
             --title "Dev build: $GITHUB_REF_NAME ($VERSION)" --notes-file notes.md
 
   release-final:
-    needs: build
-    if: github.event_name == 'pull_request_target'
+    needs: [gate, build]
+    if: needs.gate.outputs.kind == 'final'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -132,8 +156,6 @@ jobs:
       VERSION: ${{ needs.build.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.BUILD_SHA }}
 
       - uses: actions/download-artifact@v8
         with:
@@ -148,5 +170,5 @@ jobs:
             exit 0
           fi
           awk -v h="## $VERSION" '$0 == h { f = 1; next } /^## / { if (f) exit } f' CHANGELOG.md > notes.md
-          gh release create "$tag" dist/*.zip --target "$BUILD_SHA" \
+          gh release create "$tag" dist/*.zip --target "$GITHUB_SHA" \
             --title "Proof of a Hero When Weak $VERSION" --notes-file notes.md
