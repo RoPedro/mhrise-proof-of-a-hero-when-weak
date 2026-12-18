@@ -1,4 +1,6 @@
-# Proof of a Hero When Weak
+﻿# Proof of a Hero When Weak
+
+[![CI](https://github.com/RoPedro/mhrise-proof-of-a-hero-when-weak/actions/workflows/ci.yml/badge.svg)](https://github.com/RoPedro/mhrise-proof-of-a-hero-when-weak/actions/workflows/ci.yml)
 
 A [REFramework](https://github.com/praydog/REFramework) script for **Monster Hunter Rise: Sunbreak** (PC). When a large monster gets weak, the quest music switches to **Proof of a Hero**:
 
@@ -30,9 +32,20 @@ Rampage quests are not touched.
 
 To uninstall, remove the mod in your mod manager, or delete the `.lua` file. Its settings file is `reframework\data\ProofOfAHeroWhenWeak.json`.
 
+### Linux / Steam Deck (Proton)
+
+The mod is a plain REFramework script, so it works under Proton like any other REFramework mod.
+
+1. REFramework needs Proton to load its `dinput8.dll`. In Steam, open the game's **Properties â†’ Launch Options** and enter:
+   ```
+   WINEDLLOVERRIDES="dinput8=n,b" %command%
+   ```
+2. Install manually. Fluffy Mod Manager and Vortex are Windows apps and don't run well on Linux. Extract the zip and copy its `reframework` folder into the game folder (the one with `MonsterHunterRise.exe`), merging it with the existing one. On the Steam Deck, do this in Desktop Mode. The game folder is usually `~/.local/share/Steam/steamapps/common/MonsterHunterRise`. On a microSD card, it's under `<card>/steamapps/common/` instead.
+3. The REFramework menu opens with **Insert**. On the Deck, bind Insert to a back button in Steam Input, or plug in a keyboard. You only need the menu to change settings: the mod works without it.
+
 ## Settings
 
-Press **Insert** to open the REFramework menu, then go to **Script Generated UI → Proof of a Hero When Weak**:
+Press **Insert** to open the REFramework menu, then go to **Script Generated UI â†’ Proof of a Hero When Weak**:
 
 - **Enabled:** turns the mod on or off without uninstalling it.
 - **Low-HP trigger for monsters that can't be captured:** the HP fraction used by the fallback trigger. Set it to 0 to turn the fallback off.
@@ -60,19 +73,30 @@ Bug reports are welcome on GitHub issues or the Nexus page. Please include your 
 
 See [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) for the Wwise IDs, game functions and the dead ends. It may help anyone making similar music mods for this game.
 
-## Building a release
+## Development
+
+The helper scripts run on Windows PowerShell 5.1, or on [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) on Windows, Linux or macOS.
 
 ```powershell
-.\scripts\package.ps1
+# copy the script into your game folder, then use "Reset scripts" in the REFramework menu
+./scripts/install.ps1 -GameDir "F:\SteamLibrary\steamapps\common\MonsterHunterRise"
+
+# build dist/ProofOfAHeroWhenWeak-<version>.zip (the version comes from VERSION in the script)
+./scripts/package.ps1
 ```
 
-This writes `dist\ProofOfAHeroWhenWeak-<version>.zip`, ready for Nexus, Fluffy and Vortex. The version is read from `VERSION` in the script.
+`tests/run.lua` runs the mod against a fake game, with stand-ins for REFramework and the game's managers. It checks the weak detection, which edition plays, the quest-end and cart handling, and Rampage quests. It needs Lua 5.4: `lua5.4 tests/run.lua`.
 
-To copy the script into your game folder while developing:
+### CI and releases
 
-```powershell
-.\scripts\install.ps1 -GameDir "F:\SteamLibrary\steamapps\common\MonsterHunterRise"
-```
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs:
+
+| When | What |
+|---|---|
+| Push to any branch except `main` | lint (luacheck, PSScriptAnalyzer) and tests. Then builds a **dev release**: a pre-release tagged `dev-<branch>` with version `<VERSION>-dev.<run>.<commit>`. Each push replaces that branch's dev release. |
+| Pull request merged into `main` | lint and tests. Then builds the **final release** `v<VERSION>`, with notes taken from `CHANGELOG.md`. If that version was already released, nothing is published: bump `VERSION` first. |
+
+To release: on a branch, bump `VERSION` in the script and add a `## <version>` entry to `CHANGELOG.md` (lint checks the two match). Then open a pull request and merge it.
 
 ## License
 

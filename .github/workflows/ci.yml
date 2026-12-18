@@ -1,0 +1,152 @@
+name: CI
+
+# Branches other than main/master: every push  -> lint, test, build, dev pre-release "dev-<branch>"
+# main/master: pull request merged             -> lint, test, build, final release "v<VERSION>"
+on:
+  push:
+    branches-ignore: [main, master]
+  pull_request_target:
+    types: [closed]
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+env:
+  # merged PR: build the merge commit; push: build the pushed commit
+  BUILD_SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+jobs:
+  lint:
+    # pull_request_target also fires for PRs closed without merging: skip those
+    if: github.event_name == 'push' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BUILD_SHA }}
+
+      - name: luacheck
+        uses: lunarmodules/luacheck@v1
+
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $results = Invoke-ScriptAnalyzer -Path scripts -Recurse -ExcludeRule PSAvoidUsingWriteHost
+          $results | Format-Table -AutoSize | Out-String | Write-Host
+          if ($results | Where-Object { $_.Severity -in 'Warning', 'Error' }) { exit 1 }
+
+      - name: VERSION has a CHANGELOG entry
+        run: |
+          v=$(sed -n 's/^local VERSION = "\(.*\)"$/\1/p' reframework/autorun/ProofOfAHeroWhenWeak.lua)
+          [ -n "$v" ] || { echo "::error::VERSION not found in the script"; exit 1; }
+          grep -qx "## $v" CHANGELOG.md || { echo "::error file=CHANGELOG.md::No '## $v' entry for VERSION $v"; exit 1; }
+
+  test:
+    if: github.event_name == 'push' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BUILD_SHA }}
+
+      - name: Install Lua 5.4
+        run: sudo apt-get update -q && sudo apt-get install -y -q lua5.4
+
+      - name: Syntax check
+        run: luac5.4 -p reframework/autorun/*.lua tests/*.lua
+
+      - name: Behaviour tests
+        run: lua5.4 tests/run.lua
+
+  build:
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pkg.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BUILD_SHA }}
+
+      - name: Work out version
+        id: ver
+        run: |
+          v=$(sed -n 's/^local VERSION = "\(.*\)"$/\1/p' reframework/autorun/ProofOfAHeroWhenWeak.lua)
+          if [ "${{ github.event_name }}" = "push" ]; then
+            v="$v-dev.${{ github.run_number }}.${BUILD_SHA::7}"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Package
+        id: pkg
+        shell: pwsh
+        run: ./scripts/package.ps1 -Version '${{ steps.ver.outputs.version }}'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-zip
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release-dev:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-zip
+          path: dist
+
+      - name: Publish dev pre-release (replaces this branch's previous one)
+        run: |
+          slug=$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._-' '-')
+          tag="dev-$slug"
+          gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
+          printf 'Automatic build of branch `%s` at %s.\n\nDev build: for testing only, may be broken. Final releases are tagged `v<version>`.\n' \
+            "$GITHUB_REF_NAME" "$BUILD_SHA" > notes.md
+          gh release create "$tag" dist/*.zip --prerelease --target "$BUILD_SHA" \
+            --title "Dev build: $GITHUB_REF_NAME ($VERSION)" --notes-file notes.md
+
+  release-final:
+    needs: build
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BUILD_SHA }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-zip
+          path: dist
+
+      - name: Publish release v${{ needs.build.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::notice::$tag is already released. Bump VERSION (and CHANGELOG.md) to publish a new release."
+            exit 0
+          fi
+          awk -v h="## $VERSION" '$0 == h { f = 1; next } /^## / { if (f) exit } f' CHANGELOG.md > notes.md
+          gh release create "$tag" dist/*.zip --target "$BUILD_SHA" \
+            --title "Proof of a Hero When Weak $VERSION" --notes-file notes.md

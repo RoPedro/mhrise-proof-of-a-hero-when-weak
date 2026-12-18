@@ -2,11 +2,10 @@
 
 Upload page: https://www.nexusmods.com/monsterhunterrise/mods/add
 
-1. Bump `VERSION` in `reframework/autorun/ProofOfAHeroWhenWeak.lua` and add a `CHANGELOG.md` entry.
-2. Run `.\scripts\package.ps1` to build `dist\ProofOfAHeroWhenWeak-<version>.zip`.
-3. Test the zip: install it with Fluffy Mod Manager or Vortex on a clean setup, then start a quest and open the REFramework menu.
-4. Commit, tag (`git tag v<version>`), and push with tags. Then attach the zip to a GitHub release:
-   `gh release create v<version> dist\ProofOfAHeroWhenWeak-<version>.zip --notes-file <notes>`
+1. On a branch, bump `VERSION` in `reframework/autorun/ProofOfAHeroWhenWeak.lua` and add a `## <version>` entry to `CHANGELOG.md`.
+2. Push the branch. CI publishes a `dev-<branch>` pre-release: download its zip and test it in game (Fluffy, Vortex or manual install).
+3. Open a pull request into `main` and merge it. CI publishes the GitHub release `v<version>` with the zip attached.
+4. Download that zip from the GitHub release. This is the file you upload to Nexus.
 5. Fill in the Nexus page:
    - **Name:** Proof of a Hero When Weak
    - **Category:** Audio (or Music, depending on what the category list shows)
