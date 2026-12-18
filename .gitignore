@@ -1,0 +1,22 @@
+# build output
+dist/
+
+# never commit game assets (extracted audio, paks, banks)
+*.pak
+*.bnk
+*.pck
+*.wem
+*.wav
+*.ogg
+*.mp3
+
+# local settings / logs
+*.json
+!*.schema.json
+re2_framework_log.txt
+
+# OS / editor
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/

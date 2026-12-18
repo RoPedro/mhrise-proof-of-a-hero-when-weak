@@ -1,0 +1,1 @@
+When a large monster gets weak (capture icon, limping away, or low HP for Elder Dragons), the music switches to Proof of a Hero. Rise edition in Low/High Rank, Sunbreak edition in Master Rank. No audio files replaced, the game's quest-clear fanfare still plays. Requires REFramework.

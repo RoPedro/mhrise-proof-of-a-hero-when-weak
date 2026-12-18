@@ -1,0 +1,11 @@
+# Copies the script from this repo into a game folder, for testing while developing.
+param(
+    [Parameter(Mandatory = $true)][string]$GameDir
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$dest = Join-Path $GameDir 'reframework\autorun'
+if (-not (Test-Path (Join-Path $GameDir 'MonsterHunterRise.exe'))) { throw "MonsterHunterRise.exe not found in $GameDir" }
+if (-not (Test-Path $dest)) { throw "$dest not found - is REFramework installed?" }
+Copy-Item (Join-Path $root 'reframework\autorun\ProofOfAHeroWhenWeak.lua') $dest -Force
+Write-Host "Installed to $dest. In game: REFramework menu > ScriptRunner > Reset scripts."

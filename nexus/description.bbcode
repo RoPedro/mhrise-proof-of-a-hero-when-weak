@@ -1,0 +1,58 @@
+[size=5][b]Proof of a Hero When Weak[/b][/size]
+
+When a large monster gets weak, the quest music switches to [b]Proof of a Hero[/b]:
+[list]
+[*][b]Low / High Rank[/b] → Proof of a Hero, [i]Rise[/i] edition
+[*][b]Master Rank / Anomaly[/b] → Proof of a Hero, [i]Sunbreak[/i] edition
+[/list]
+No audio files are replaced. Both tracks already ship with the game: the mod plays them through the game's own music system.
+
+[size=4][b]When does it switch?[/b][/size]
+A large monster counts as weak as soon as one of these happens:
+[list]
+[*]the capture icon would show (the blue icon under the monster portrait);
+[*]it starts limping away. Elder Dragons and other monsters that can't be captured are covered by this one;
+[*]as a fallback for monsters that can't be captured, its HP drops to 20% or less (adjustable).
+[/list]
+Once weak, a monster stays weak until it's slain or captured, even if it sleeps.
+
+The normal music comes back about 3 seconds after the last weak monster goes down. In multi-monster quests, you'll hear the area theme again while you hunt the next one. The game's own quest-clear and quest-fail fanfares play normally.
+
+[b]Rampage quests are not touched.[/b]
+
+[size=4][b]Requirements[/b][/size]
+[list]
+[*][url=https://www.nexusmods.com/monsterhunterrise/mods/26]REFramework[/url]
+[/list]
+
+[size=4][b]Install[/b][/size]
+Install with [b]Fluffy Mod Manager[/b] or [b]Vortex[/b]. To install by hand, copy the [i]reframework[/i] folder from the archive into your game folder (the one with MonsterHunterRise.exe).
+
+[size=4][b]Settings[/b][/size]
+Press [b]Insert[/b] to open the REFramework menu, then go to [b]Script Generated UI → Proof of a Hero When Weak[/b]:
+[list]
+[*][b]Enabled:[/b] turns the mod on or off.
+[*][b]Low-HP trigger:[/b] the HP fraction used for monsters that can't be captured. Set it to 0 to turn this off.
+[*]Live status: what's playing now, plus each monster's HP, rank and weak reason.
+[*][b]Test[/b] buttons: force either edition without fighting.
+[/list]
+
+[size=4][b]Compatibility[/b][/size]
+[list]
+[*]Only changes music on your own game. In multiplayer, other hunters hear their usual music.
+[*]Other mods that change quest [i]music[/i] through REFramework may clash. Volume mods are fine.
+[/list]
+
+[size=4][b]Bug reports[/b][/size]
+Please post in Bugs or on GitHub, and attach [i]re2_framework_log.txt[/i] from your game folder. The mod's lines start with [PoaH].
+
+[size=4][b]Source[/b][/size]
+Open source (MIT): [url=https://github.com/RoPedro/mhrise-proof-of-a-hero-when-weak]github.com/RoPedro/mhrise-proof-of-a-hero-when-weak[/url]
+The repository's docs explain how it works: the Wwise IDs and game functions, useful if you make your own music mod.
+
+[size=4][b]Credits[/b][/size]
+[list]
+[*]praydog for REFramework
+[*]eigeen for ree-pak-rs
+[*]Capcom for the music. This mod contains no game assets.
+[/list]
